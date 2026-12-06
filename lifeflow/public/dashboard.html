@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Dashboard - LifeFlow</title><link rel="stylesheet" href="/css/style.css"></head>
+<body><main class="container page">
+  <h1 id="hello">My Dashboard</h1>
+  <p class="sub">Your donations and blood requests.</p>
+  <div style="display:flex;gap:12px;margin-bottom:28px;flex-wrap:wrap"><a href="/donate.html" class="btn btn-red">Donate blood</a><a href="/request.html" class="btn btn-outline">Request blood</a></div>
+
+  <h2 class="title" style="font-size:24px">My donations</h2><br>
+  <div class="table-wrap"><table><thead><tr><th>Date</th><th>Blood group</th><th>Units</th></tr></thead><tbody id="donRows"></tbody></table></div>
+
+  <h2 class="title" style="font-size:24px;margin-top:36px">My requests</h2><br>
+  <div class="table-wrap"><table><thead><tr><th>Date</th><th>Patient</th><th>Blood group</th><th>Units</th><th>Hospital</th><th>Status</th></tr></thead><tbody id="reqRows"></tbody></table></div>
+</main>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  const user = await requireLogin('dashboard'); if (!user) return;
+  if (user.role === 'admin') { location.href = '/admin.html'; return; }
+  document.getElementById('hello').textContent = 'Hello, ' + user.name;
+  const { donations } = await api('/api/my/donations');
+  document.getElementById('donRows').innerHTML = donations.length
+    ? donations.map((d) => `<tr><td>${fmtDate(d.donated_at)}</td><td>${esc(d.blood_group)}</td><td>${d.units}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="empty">No donations yet.</td></tr>';
+  const { requests } = await api('/api/my/requests');
+  document.getElementById('reqRows').innerHTML = requests.length
+    ? requests.map((r) => `<tr><td>${fmtDate(r.created_at)}</td><td>${esc(r.patient_name)}</td><td>${esc(r.blood_group)}</td><td>${r.units}</td><td>${esc(r.hospital)}</td><td><span class="status ${r.status}">${r.status}</span></td></tr>`).join('')
+    : '<tr><td colspan="6" class="empty">No requests yet.</td></tr>';
+})();
+</script></body></html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blood Availability - LifeFlow</title><link rel="stylesheet" href="/css/style.css"></head>
+<body><main class="container page">
+  <h1>Blood Availability</h1>
+  <p class="sub">Units currently available in the blood bank.</p>
+  <div class="stock" id="stock"></div>
+
+  <h2 class="title" style="margin-top:44px;font-size:26px">Find donors</h2>
+  <p class="sub" id="donorNote">Login to search donors by blood group and city.</p>
+  <div id="donorBox" style="display:none">
+    <div class="card" style="margin-bottom:18px"><form id="searchForm" class="row" style="align-items:end">
+      <div><label>Blood group</label><select id="sGroup"></select></div>
+      <div><label>City</label><input id="sCity" placeholder="e.g. Guntur"></div>
+      <div style="grid-column:1/-1"><button class="btn btn-red">Search</button></div>
+    </form></div>
+    <div class="table-wrap"><table><thead><tr><th>Name</th><th>Blood group</th><th>City</th></tr></thead><tbody id="donorRows"></tbody></table></div>
+  </div>
+</main>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  const user = await initPage('availability');
+  const { inventory } = await api('/api/inventory');
+  document.getElementById('stock').innerHTML = inventory.map((i) => {
+    const cls = i.units === 0 ? 'none' : i.units <= 5 ? 'low' : 'ok';
+    const label = i.units === 0 ? 'Not available' : i.units <= 5 ? 'Low stock' : 'Available';
+    return `<div class="item"><div class="grp">${i.blood_group}</div><div class="units"><b>${i.units}</b> units</div><span class="badge ${cls}">${label}</span></div>`;
+  }).join('');
+
+  if (user) {
+    document.getElementById('donorNote').style.display = 'none';
+    document.getElementById('donorBox').style.display = '';
+    fillBloodGroups(document.getElementById('sGroup'), 'Any');
+    async function search() {
+      const q = new URLSearchParams({ blood_group: sGroup.value, city: sCity.value });
+      const { donors } = await api('/api/donors/search?' + q);
+      document.getElementById('donorRows').innerHTML = donors.length
+        ? donors.map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.blood_group)}</td><td>${esc(d.city)}</td></tr>`).join('')
+        : '<tr><td colspan="3" class="empty">No donors found.</td></tr>';
+    }
+    document.getElementById('searchForm').onsubmit = (e) => { e.preventDefault(); search(); };
+    search();
+  }
+})();
+</script></body></html>

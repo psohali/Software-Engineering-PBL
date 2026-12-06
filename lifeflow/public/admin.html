@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - LifeFlow</title><link rel="stylesheet" href="/css/style.css"></head>
+<body><main class="container page">
+  <h1>Admin Dashboard</h1>
+  <p class="sub">Manage blood stock, requests and donors.</p>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="inventory">Blood stock</button>
+    <button class="tab" data-tab="requests">Requests</button>
+    <button class="tab" data-tab="donors">Donors</button>
+    <button class="tab" data-tab="donations">Donations</button>
+  </div>
+
+  <div id="inventory"><div class="stock" id="stock"></div></div>
+  <div id="requests" style="display:none"><div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Patient</th><th>Blood</th><th>Units</th><th>Hospital</th><th>City</th><th>Phone</th><th>Requested by</th><th>Status</th><th>Action</th></tr></thead><tbody id="reqRows"></tbody></table></div></div>
+  <div id="donors" style="display:none"><div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Email</th><th>Age</th><th>Blood</th><th>Phone</th><th>City</th></tr></thead><tbody id="donorRows"></tbody></table></div></div>
+  <div id="donations" style="display:none"><div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Donor</th><th>Blood</th><th>Units</th></tr></thead><tbody id="donationRows"></tbody></table></div></div>
+</main>
+<script src="/js/common.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function loadStats() {
+  const s = await api('/api/admin/stats');
+  $('stats').innerHTML = [['Registered users', s.users], ['Donors', s.donors], ['Pending requests', s.pendingRequests], ['Total units in stock', s.totalUnits]]
+    .map(([l, n]) => `<div class="card"><div class="num">${n}</div><div>${l}</div></div>`).join('');
+}
+
+async function loadStock() {
+  const { inventory } = await api('/api/inventory');
+  $('stock').innerHTML = inventory.map((i) => {
+    const cls = i.units === 0 ? 'none' : i.units <= 5 ? 'low' : 'ok';
+    const label = i.units === 0 ? 'Not available' : i.units <= 5 ? 'Low stock' : 'Available';
+    return `<div class="item"><div class="grp">${i.blood_group}</div><div class="units"><b>${i.units}</b> units</div><span class="badge ${cls}">${label}</span>
+      <div class="add-box"><input type="number" min="1" value="1" id="add-${i.blood_group}"><button class="btn btn-red btn-sm" onclick="addUnits('${i.blood_group}')">Add</button></div></div>`;
+  }).join('');
+}
+
+async function addUnits(group) {
+  try {
+    const r = await api('/api/admin/inventory/add', { method: 'POST', body: { blood_group: group, units: document.getElementById('add-' + group).value } });
+    toast(r.message); loadStock(); loadStats();
+  } catch (err) { showPopup('Could not add units', err.message, 'error'); }
+}
+
+async function loadRequests() {
+  const { requests } = await api('/api/admin/requests');
+  $('reqRows').innerHTML = requests.length ? requests.map((r) => `<tr>
+    <td>${r.id}</td><td>${esc(r.patient_name)}</td><td>${esc(r.blood_group)}</td><td>${r.units}</td><td>${esc(r.hospital)}</td><td>${esc(r.city)}</td><td>${esc(r.phone)}</td><td>${esc(r.email)}</td>
+    <td><span class="status ${r.status}">${r.status}</span></td>
+    <td>${r.status === 'pending' ? `<button class="btn btn-green btn-sm" onclick="decide(${r.id},'approve')">Approve</button> <button class="btn btn-grey btn-sm" onclick="decide(${r.id},'reject')">Reject</button>` : '-'}</td></tr>`).join('')
+    : '<tr><td colspan="10" class="empty">No requests yet.</td></tr>';
+}
+
+async function decide(id, action) {
+  try {
+    const r = await api(`/api/admin/requests/${id}/${action}`, { method: 'PUT' });
+    toast(r.message);
+  } catch (err) {
+    // blood not available -> popup notification
+    showPopup(err.data && err.data.notAvailable ? 'Blood not available' : 'Could not update', err.message, 'error');
+  }
+  loadRequests(); loadStock(); loadStats();
+}
+
+async function loadDonors() {
+  const { donors } = await api('/api/admin/donors');
+  $('donorRows').innerHTML = donors.length ? donors.map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.email)}</td><td>${d.age}</td><td>${esc(d.blood_group)}</td><td>${esc(d.phone)}</td><td>${esc(d.city)}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="empty">No donors yet.</td></tr>';
+}
+async function loadDonations() {
+  const { donations } = await api('/api/admin/donations');
+  $('donationRows').innerHTML = donations.length ? donations.map((d) => `<tr><td>${fmtDate(d.donated_at)}</td><td>${esc(d.name)}</td><td>${esc(d.blood_group)}</td><td>${d.units}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="empty">No donations yet.</td></tr>';
+}
+
+document.querySelectorAll('.tab').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === b));
+  ['inventory', 'requests', 'donors', 'donations'].forEach((t) => $(t).style.display = t === b.dataset.tab ? '' : 'none');
+  ({ inventory: loadStock, requests: loadRequests, donors: loadDonors, donations: loadDonations })[b.dataset.tab]();
+});
+
+(async () => {
+  const user = await requireLogin('dashboard'); if (!user) return;
+  if (user.role !== 'admin') { location.href = '/dashboard.html'; return; }
+  loadStats(); loadStock();
+})();
+</script></body></html>

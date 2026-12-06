@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request Blood - LifeFlow</title><link rel="stylesheet" href="/css/style.css"></head>
+<body><main class="container page narrow">
+  <h1>Request Blood</h1>
+  <p class="sub">Fill in the patient details. The admin will review your request.</p>
+  <div class="card"><form id="form">
+    <div class="field"><label>Patient name</label><input id="patient" required></div>
+    <div class="row">
+      <div class="field"><label>Blood group needed</label><select id="group" required></select><div class="hint" id="stockHint"></div></div>
+      <div class="field"><label>Units needed</label><input type="number" id="units" min="1" max="10" value="1" required></div>
+    </div>
+    <div class="field"><label>Hospital</label><input id="hospital" required></div>
+    <div class="row">
+      <div class="field"><label>City</label><input id="city" required></div>
+      <div class="field"><label>Contact number</label><input id="phone" required></div>
+    </div>
+    <button class="btn btn-red" style="width:100%">Submit request</button>
+  </form></div>
+</main>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  const user = await requireLogin('request'); if (!user) return;
+  const $ = (id) => document.getElementById(id);
+  fillBloodGroups($('group'));
+
+  // Live stock hint under the blood group box
+  async function checkStock() {
+    const hint = $('stockHint');
+    if (!$('group').value) { hint.textContent = ''; return; }
+    const r = await api(`/api/inventory/check?blood_group=${encodeURIComponent($('group').value)}&units=${$('units').value || 1}`);
+    if (r.enough) { hint.className = 'hint good'; hint.textContent = `${r.available} unit(s) available`; }
+    else { hint.className = 'hint bad'; hint.textContent = r.available === 0 ? 'Not available right now' : `Only ${r.available} unit(s) available`; }
+    return r;
+  }
+  $('group').onchange = async () => {
+    const r = await checkStock();
+    if (r && r.available === 0) showPopup('Blood not available', `Sorry, ${$('group').value} blood is not available right now.`, 'error');
+  };
+  $('units').oninput = checkStock;
+
+  $('form').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api('/api/requests', { method: 'POST', body: { patient_name: $('patient').value, blood_group: $('group').value, units: $('units').value, hospital: $('hospital').value, city: $('city').value, phone: $('phone').value } });
+      showPopup('Request submitted', r.message, 'success');
+      $('form').reset(); $('units').value = 1; $('stockHint').textContent = '';
+    } catch (err) {
+      if (err.data && err.data.notAvailable) showPopup('Blood not available', err.message, 'error');
+      else showPopup('Could not submit', err.message, 'error');
+      checkStock();
+    }
+  };
+})();
+</script></body></html>

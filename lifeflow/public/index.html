@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LifeFlow - Blood Bank</title><link rel="stylesheet" href="/css/style.css"></head>
+<body>
+<main class="container">
+  <div class="hero">
+    <div>
+      <h1>Every Drop Counts.<br>Every Donor Matters.</h1>
+      <p>Connecting voluntary blood donors with people in need. A small act of kindness can make a life-changing difference.</p>
+      <div class="btns"><a href="/donate.html" class="btn btn-red">Become a Donor</a><a href="/request.html" class="btn btn-white">Request Blood</a></div>
+    </div>
+    <div class="drop" id="heroDrop"></div>
+  </div>
+
+  <section class="block">
+    <h2 class="title">How can we help you?</h2>
+    <p class="sub">Choose a service to get started.</p>
+    <div class="grid3">
+      <div class="card service"><div class="icon">❤️</div><h3>Donate Blood</h3><p>Register as a voluntary donor and help someone in an emergency.</p><a href="/donate.html" class="btn btn-red">Register as Donor</a></div>
+      <div class="card service"><div class="icon">📋</div><h3>Request Blood</h3><p>Submit a blood request with the required blood group and hospital details.</p><a href="/request.html" class="btn btn-red">Request Now</a></div>
+      <div class="card service"><div class="icon">🧪</div><h3>Check Availability</h3><p>View the blood stock currently available in the blood bank.</p><a href="/availability.html" class="btn btn-red">View Inventory</a></div>
+    </div>
+  </section>
+</main>
+<script src="/js/common.js"></script>
+<script>document.getElementById('heroDrop').innerHTML = DROP_SVG; initPage('home');</script>
+</body></html>
